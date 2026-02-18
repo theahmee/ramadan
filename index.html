@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ramadan Special 🌙</title>
+    <style>
+        :root {
+            --primary: #ffd700; /* gold */
+            --bg: #1a0f2e;    /* deep night purple */
+            --accent: #4b0082;
+            --text: #ffffff;
+        }
+        body { 
+            background-color: var(--bg); 
+            background-image: radial-gradient(circle at center, #2d1b4d 0%, #1a0f2e 100%);
+            font-family: 'Georgia', serif; 
+            text-align: center; 
+            margin: 0; padding: 20px;
+            overflow: hidden; touch-action: manipulation;
+            color: var(--text);
+        }
+        .header { margin-bottom: 10px; }
+        h1 { color: var(--primary); text-shadow: 0 0 10px rgba(255,215,0,0.5); margin: 0; font-size: 2rem; }
+        
+        #game-container {
+            position: relative;
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 25px;
+            border: 2px solid var(--primary);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.2);
+        }
+
+        #game-board { 
+            display: grid; 
+            grid-template-columns: repeat(6, 55px); 
+            grid-template-rows: repeat(6, 55px);
+            gap: 8px; 
+        }
+
+        .cell { 
+            width: 55px; height: 55px; border-radius: 15px; cursor: pointer;
+            font-size: 32px; display: flex; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.1); 
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            user-select: none;
+        }
+
+        /* Star Animation for Matches */
+        @keyframes starPop {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5) rotate(90deg); opacity: 0; filter: brightness(2); }
+        }
+        .match-anim { animation: starPop 0.4s forwards; }
+
+        /* Floating Animation for the Golden Moon */
+        @keyframes float {
+            0%, 100% { transform: translateY(0) scale(1.1); }
+            50% { transform: translateY(-5px) scale(1.2); filter: drop-shadow(0 0 10px gold); }
+        }
+        .bomb-anim { animation: float 1s infinite ease-in-out; border: 1px solid var(--primary) !important; }
+
+        .score-box { font-size: 24px; color: var(--primary); margin: 10px; font-weight: bold; }
+        .selected { background: rgba(255, 215, 0, 0.3); transform: scale(1.1); box-shadow: 0 0 15px var(--primary); }
+        #msg { height: 30px; color: #ccc; font-style: italic; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>✨ Ramadan Special ✨</h1>
+        <div class="score-box">Good Deeds: <span id="score">0</span></div>
+    </div>
+
+    <div id="game-container">
+        <div id="game-board"></div>
+    </div>
+    
+    <div id="msg">Match 5 to get the Golden Moon! 🌙</div>
+
+    <script>
+        const board = document.getElementById('game-board');
+        const scoreEl = document.getElementById('score');
+        const msgEl = document.getElementById('msg');
+        const width = 6;
+        const emojis = ['🏮', '⭐', '🕌', '🌴', '☕'];
+        const BOMB = '🌙'; 
+        let squares = [];
+        let score = 0;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type = 'sine', duration = 0.2) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function createBoard() {
+            for (let i = 0; i < width * width; i++) {
+                const square = document.createElement('div');
+                square.setAttribute('id', i);
+                square.classList.add('cell');
+                const randomEmoji = emojis[Math.floor(Math.random() * emojis.length)];
+                square.innerHTML = randomEmoji;
+                board.appendChild(square);
+                squares.push(square);
+            }
+        }
+
+        function checkMatches() {
+            for (let i = 0; i < 36; i++) {
+                if (i % 6 > 3) continue;
+                let matchFive = [i, i+1, i+2, i+3, i+4];
+                let matchThree = [i, i+1, i+2];
+                if(checkLine(matchFive)) { handleMatch(matchFive, true); return; }
+                if(checkLine(matchThree)) { handleMatch(matchThree); }
+            }
+            for (let i = 0; i < 24; i++) {
+                let matchThree = [i, i+width, i+width*2];
+                if(checkLine(matchThree)) { handleMatch(matchThree); }
+            }
+        }
+
+        function checkLine(indices) {
+            let first = squares[indices[0]].innerHTML;
+            if (first === '' || first === BOMB) return false;
+            return indices.every(idx => squares[idx].innerHTML === first);
+        }
+
+        function handleMatch(indices, makeBomb = false) {
+            playSound(440, 'triangle', 0.4); // Melodic chime
+            indices.forEach(idx => {
+                squares[idx].classList.add('match-anim');
+                setTimeout(() => {
+                    if (makeBomb && idx === indices[0]) {
+                        squares[idx].innerHTML = BOMB;
+                        squares[idx].classList.remove('match-anim');
+                        squares[idx].classList.add('bomb-anim');
+                    } else {
+                        squares[idx].innerHTML = '';
+                        squares[idx].classList.remove('match-anim');
+                    }
+                }, 300);
+            });
+            score += indices.length * 10;
+            scoreEl.innerText = score;
+            if(makeBomb) msgEl.innerText = "The Golden Moon appears! 🌙";
+            else if(score % 100 === 0) msgEl.innerText = "Ramadan Mubarak! ✨";
+        }
+
+        function handleBomb(colorToClear) {
+            playSound(300, 'sine', 0.5);
+            squares.forEach(sq => {
+                if (sq.innerHTML === colorToClear) {
+                    sq.innerHTML = '';
+                    score += 20;
+                }
+            });
+            scoreEl.innerText = score;
+            msgEl.innerText = "Blessings everywhere! ✨";
+        }
+
+        function moveDown() {
+            for (let i = 0; i < 30; i++) {
+                if (squares[i + width].innerHTML === '') {
+                    squares[i + width].innerHTML = squares[i].innerHTML;
+                    squares[i + width].className = squares[i].className;
+                    squares[i].innerHTML = '';
+                    squares[i].className = 'cell';
+                    if (i < 6 && squares[i].innerHTML === '') {
+                        squares[i].innerHTML = emojis[Math.floor(Math.random() * emojis.length)];
+                    }
+                }
+            }
+        }
+
+        let firstClick = null;
+        board.addEventListener('click', (e) => {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const target = e.target;
+            if (!target.classList.contains('cell')) return;
+
+            if (!firstClick) {
+                firstClick = target;
+                target.classList.add('selected');
+            } else {
+                if (firstClick.innerHTML === BOMB || target.innerHTML === BOMB) {
+                    let color = (firstClick.innerHTML === BOMB) ? target.innerHTML : firstClick.innerHTML;
+                    if (color !== BOMB && color !== '') {
+                        firstClick.innerHTML = ''; target.innerHTML = '';
+                        firstClick.classList.remove('bomb-anim'); target.classList.remove('bomb-anim');
+                        handleBomb(color);
+                    }
+                } else {
+                    let temp = target.innerHTML;
+                    target.innerHTML = firstClick.innerHTML;
+                    firstClick.innerHTML = temp;
+                }
+                firstClick.classList.remove('selected');
+                firstClick = null;
+            }
+        });
+
+        createBoard();
+        setInterval(() => {
+            checkMatches();
+            moveDown();
+        }, 150);
+    </script>
+</body>
+</html>
